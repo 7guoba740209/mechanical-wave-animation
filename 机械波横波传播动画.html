@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>机械波（横波）的传播 · 交互演示</title>
+<style>
+  :root{
+    --bg:#f2f7fc; --card:#ffffff; --line:#d9e6f2; --ink:#1e3448; --muted:#677e91;
+    --blue:#2469a8; --mint:#199a80; --orange:#d9792b; --shadow:0 4px 18px rgba(36,105,168,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;font-size:14px;line-height:1.6}
+  .app{max-width:1280px;margin:0 auto;padding:20px 22px 40px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:22px;margin:0;color:var(--blue);letter-spacing:.5px}
+  header .sub{color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+  .controls{padding:12px 16px;margin-bottom:12px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .row+.row{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+  button{border:1px solid var(--line);background:#f8fbfe;color:var(--ink);padding:7px 14px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:13px;transition:.15s}
+  button:hover{background:#eaf3fb;border-color:#a9c8e4}
+  button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;min-width:92px}
+  button.primary:hover{background:#1b568c}
+  button.warm{background:#fff4e9;border-color:#f0c79e;color:#a45a17}
+  .clock{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .clock b{color:var(--blue);font-size:16px}
+  label.sl{display:flex;align-items:center;gap:7px;white-space:nowrap;color:var(--muted)}
+  label.sl input{width:120px;accent-color:var(--blue)}
+  label.sl span{color:var(--ink);font-weight:600;min-width:78px;font-variant-numeric:tabular-nums}
+  label.ck{display:flex;align-items:center;gap:5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  label.ck input{accent-color:var(--mint)}
+  .stage{position:relative;padding:8px;margin-bottom:12px;overflow:hidden}
+  #scene{display:block;width:100%;height:420px;cursor:crosshair}
+  .hint{position:absolute;right:18px;bottom:12px;background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:20px;padding:3px 12px;color:var(--muted);font-size:12px;pointer-events:none}
+  .lower{display:grid;grid-template-columns:1fr 1fr 300px;gap:12px;align-items:stretch}
+  .panel{padding:10px 12px 8px;min-width:0}
+  .panel h3{font-size:14px;margin:2px 0 6px;color:var(--blue)}
+  .panel h3 span{color:var(--muted);font-weight:400;font-size:12px}
+  .panel canvas{display:block;width:100%;height:186px}
+  .panel p{font-size:12px;color:var(--muted);margin:4px 0 0}
+  .side{padding:12px 14px}
+  .side h3{font-size:14px;margin:0 0 8px;color:var(--blue)}
+  .side ol{margin:0;padding-left:18px}
+  .side li{margin-bottom:7px;font-size:12.5px}
+  .data{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+  .data div{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}
+  .data span:first-child{color:var(--muted)}
+  .data b{font-variant-numeric:tabular-nums;color:var(--ink)}
+  .notes{margin-top:12px;padding:12px 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .notes h4{margin:0 0 4px;font-size:13px;color:var(--mint)}
+  .notes p{margin:0;font-size:12.5px;color:var(--muted)}
+  .formula{display:inline-block;background:#eef7f4;color:#14705e;border-radius:5px;padding:0 6px;font-family:"Times New Roman",serif;font-style:italic}
+  @media(max-width:1000px){.lower{grid-template-columns:1fr 1fr}.side{grid-column:1/-1}.notes{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>机械波（横波）的传播 · 交互演示</h1>
+    <div class="sub">介质由一个个质点表示（每波长约 8 个点，便于看清先后起振）：波源先振动，邻近质点被依次带动 —— 质点不迁移，波形和能量向前传播</div>
+  </header>
+
+  <div class="card controls">
+    <div class="row">
+      <button id="btnPlay" class="primary">播放</button>
+      <button id="btnStep">单步 0.05 s</button>
+      <button id="btnReset">重置</button>
+      <button id="btnSlow" class="warm">慢放 · 波的形成</button>
+      <span class="clock">时间 t = <b id="clock">0.00</b> s</span>
+    </div>
+    <div class="row">
+      <label class="sl">波速 v <input type="range" id="sV" min="0.8" max="4" step="0.1" value="2"><span id="vVal">2.0 m/s</span></label>
+      <label class="sl">频率 f <input type="range" id="sF" min="0.4" max="2" step="0.1" value="1"><span id="fVal">1.0 Hz</span></label>
+      <label class="sl">振幅 A <input type="range" id="sA" min="0.2" max="0.8" step="0.05" value="0.5"><span id="aVal">0.50 m</span></label>
+      <label class="sl">播放倍率 <input type="range" id="sR" min="0.1" max="2" step="0.1" value="0.6"><span id="rVal">0.6 x</span></label>
+    </div>
+    <div class="row">
+      <label class="ck"><input type="checkbox" id="cArrow" checked>质点速度箭头</label>
+      <label class="ck"><input type="checkbox" id="cFront" checked>波前与静止区</label>
+      <label class="ck"><input type="checkbox" id="cLabel" checked>波峰 / 波长 / 振幅标注</label>
+      <label class="ck"><input type="checkbox" id="cCurve" checked>波形连线</label>
+      <label class="ck"><input type="checkbox" id="cGhost">历史波形虚影</label>
+      <label class="ck"><input type="checkbox" id="cGuide" checked>跟踪质点辅助线</label>
+    </div>
+  </div>
+
+  <div class="card stage">
+    <canvas id="scene"></canvas>
+    <div class="hint">点击任意质点，即可跟踪它的振动</div>
+  </div>
+
+  <div class="lower">
+    <div class="card panel">
+      <h3>质点 P 的振动图像（y–t）<span> / 被跟踪质点</span></h3>
+      <canvas id="pGraph"></canvas>
+      <p id="pNote">起振前静止在平衡位置；起振后与波源做完全相同的振动，只是时间上滞后。</p>
+    </div>
+    <div class="card panel">
+      <h3>波源 Q 的振动图像（y–t）<span> / x = 0 处</span></h3>
+      <canvas id="qGraph"></canvas>
+      <p>t = 0 时波源最先开始振动，起振方向向上；它的振动形式被逐个质点向右传递。</p>
+    </div>
+    <div class="card side">
+      <h3>五个观察任务</h3>
+      <ol>
+        <li>谁先动？看虚线"波前"扫过的顺序，质点依次起振。</li>
+        <li>盯住橙色质点 P：它只上下动，<b>不随波向右跑</b>。</li>
+        <li>对比两幅 y–t 图：形状相同、起振方向相同，P 整体<b>滞后</b>一段时间。</li>
+        <li>看绿色箭头：沿传播方向"上坡下振、下坡上振"。</li>
+        <li>量 λ 和 A，验证 <span class="formula">v = λ f = λ / T</span>。</li>
+      </ol>
+      <div class="data">
+        <div><span>周期 T = 1/f</span><b id="dT">1.00 s</b></div>
+        <div><span>波长 λ = v/f</span><b id="dL">2.00 m</b></div>
+        <div><span>每波长质点数</span><b id="dPN">8.0 个</b></div>
+        <div><span>波前位置</span><b id="dF">0.00 m</b></div>
+        <div><span>已起振质点</span><b id="dN">0 / 41</b></div>
+        <div><span>P 起振时刻 x/v</span><b id="dTP">3.00 s</b></div>
+        <div><span>P 与 Q 相位差</span><b id="dPH">6.00π rad</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card notes">
+    <div><h4>传播的是什么</h4><p>传播的是<b>振动形式、能量和信息</b>；介质质点只在各自平衡位置附近振动，并不随波迁移。</p></div>
+    <div><h4>起振与滞后</h4><p>各质点开始振动的方向都与波源相同；由于传播需要时间，离波源越远的质点起振越晚，滞后 <span class="formula">Δt = x / v</span>。</p></div>
+    <div><h4>横波与速度方向</h4><p>质点振动方向与传播方向垂直。沿波传播方向看：上坡的质点向下运动，下坡的质点向上运动，即 <span class="formula">v质点 = −v波 · ∂y/∂x</span>。</p></div>
+  </div>
+</div>
+
+<script>
+const scene = document.getElementById('scene');
+const pCv = document.getElementById('pGraph');
+const qCv = document.getElementById('qGraph');
+
+const S = {
+  t:0, playing:false, rate:0.6, v:2.0, f:1.0, A:0.5, trackX:6.0,
+  show:{arrow:true,front:true,label:true,curve:true,ghost:false,guide:true}
+};
+const L = 10, N = 41, DX = L/(N-1), YS = 80, TW = 8;
+const D = {scene:{w:0,h:0,ctx:null}, p:{w:0,h:0,ctx:null}, q:{w:0,h:0,ctx:null}};
+
+function fit(cv, key){
+  const r = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width*dpr));
+  cv.height = Math.max(1, Math.round(r.height*dpr));
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  D[key] = {w:r.width, h:r.height, ctx};
+}
+function fitAll(){ fit(scene,'scene'); fit(pCv,'p'); fit(qCv,'q'); }
+window.addEventListener('resize', fitAll);
+fitAll();
+
+const xpx = (x,d) => 58 + x/L*(d.w-90);
+const ypy = (y,d) => d.h*0.54 - y*YS;
+function phase(x,t){ return 2*Math.PI*S.f*(t - x/S.v); }
+function dispY(x,t){ if(t <= 0) return 0; const tau = t - x/S.v; return tau <= 0 ? 0 : S.A*Math.sin(2*Math.PI*S.f*tau); }
+function velY(x,t){ const tau = t - x/S.v; return tau <= 0 ? 0 : S.A*2*Math.PI*S.f*Math.cos(2*Math.PI*S.f*tau); }
+function frontX(){ return S.v*S.t; }
+
+function arrow(ctx,x1,y1,x2,y2,color,head=6,lw=1.6){
+  const a = Math.atan2(y2-y1,x2-x1);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-head*Math.cos(a-0.5), y2-head*Math.sin(a-0.5));
+  ctx.lineTo(x2-head*Math.cos(a+0.5), y2-head*Math.sin(a+0.5));
+  ctx.closePath(); ctx.fill();
+}
+function dblArrow(ctx,x1,y1,x2,y2,color){
+  arrow(ctx,x1,y1,x2,y2,color,5,1.2);
+  arrow(ctx,x2,y2,x1,y1,color,5,1.2);
+}
+function line(ctx,x1,y1,x2,y2,color,dash){
+  ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=1;
+  if(dash) ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
+}
+
+function drawScene(){
+  const d = D.scene, ctx = d.ctx, w = d.w, h = d.h;
+  ctx.clearRect(0,0,w,h);
+  const eq = ypy(0,d), fr = frontX(), fx = xpx(Math.min(fr,L),d);
+
+  // 尚未振动的区域
+  if(S.show.front && fr < L){
+    ctx.fillStyle = '#f0f4f8';
+    ctx.fillRect(fx, 26, xpx(L,d)-fx, h-52);
+    ctx.fillStyle = '#93a5b5'; ctx.font = '12px "Microsoft YaHei"';
+    ctx.textAlign = 'center';
+    ctx.fillText('介质尚未振动（静止）', (fx+xpx(L,d))/2, eq-30);
+  }
+
+  // 平衡位置与刻度
+  line(ctx,xpx(0,d),eq,xpx(L,d),eq,'#a9bfd2',[5,5]);
+  ctx.fillStyle = '#7d94a8'; ctx.font = '11px "Microsoft YaHei"'; ctx.textAlign='center';
+  for(let x=0;x<=L;x++){
+    const px = xpx(x,d);
+    line(ctx,px,eq+3,px,eq+8,'#c2d2df');
+    ctx.fillText(x, px, eq+22);
+  }
+  ctx.fillStyle = '#677e91'; ctx.textAlign = 'right';
+  ctx.fillText('x / m', xpx(L,d)-2, eq+36);
+  arrow(ctx,xpx(L,d)-54,eq+31,xpx(L,d)-2,eq+31,'#677e91',5,1.2);
+
+  // 历史波形虚影
+  if(S.show.ghost){
+    for(let k=3;k>=1;k--){
+      const tt = S.t - k*0.18; if(tt<=0) continue;
+      ctx.save(); ctx.strokeStyle = `rgba(36,105,168,${0.22/k})`; ctx.lineWidth=2;
+      ctx.setLineDash([4,4]); ctx.beginPath();
+      let started=false;
+      for(let x=0;x<=Math.min(S.v*tt,L);x+=0.05){
+        const px=xpx(x,d), py=ypy(dispY(x,tt),d);
+        if(!started){ctx.moveTo(px,py);started=true;} else ctx.lineTo(px,py);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+  }
+
+  // 波形连线
+  if(S.show.curve && fr>0){
+    ctx.save();
+    const g = ctx.createLinearGradient(xpx(0,d),0,xpx(L,d),0);
+    g.addColorStop(0,'#2469a8'); g.addColorStop(1,'#3d9fb8');
+    ctx.strokeStyle=g; ctx.lineWidth=2.6; ctx.beginPath();
+    let started=false;
+    for(let x=0;x<=Math.min(fr,L);x+=0.04){
+      const px=xpx(x,d), py=ypy(dispY(x,S.t),d);
+      if(!started){ctx.moveTo(px,py);started=true;} else ctx.lineTo(px,py);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+
+  // 介质质点
+  for(let i=0;i<N;i++){
+    const x=i*DX, px=xpx(x,d), y=dispY(x,S.t), py=ypy(y,d);
+    const moving = x <= fr;
+    ctx.beginPath(); ctx.arc(px,py,moving?5.2:4,0,Math.PI*2);
+    ctx.fillStyle = moving ? (Math.abs(y)>0.75*S.A ? '#2469a8' : '#4a90c4') : '#b9c8d5';
+    ctx.fill();
+  }
+
+  // 质点速度箭头
+  if(S.show.arrow){
+    const w0 = S.A*2*Math.PI*S.f;
+    for(let i=1;i<N-1;i+=2){
+      const x=i*DX; if(x>fr) continue;
+      const vy=velY(x,S.t); if(Math.abs(vy)<0.04*w0) continue;
+      const px=xpx(x,d), py=ypy(dispY(x,S.t),d);
+      const len=9+12*Math.min(1,Math.abs(vy)/w0);
+      const dir=vy>0?-1:1;
+      arrow(ctx,px,py+dir*6,px,py+dir*(6+len),'#199a80',5,1.5);
+    }
+    ctx.fillStyle='#199a80'; ctx.font='11px "Microsoft YaHei"'; ctx.textAlign='left';
+    ctx.fillText('绿箭头：质点振动速度（上坡↓ 下坡↑）', xpx(0,d)+8, 48);
+  }
+
+  // 波源
+  const ys = dispY(0,S.t), sy = ypy(ys,d), sx = xpx(0,d);
+  ctx.beginPath(); ctx.arc(sx,sy,7,0,Math.PI*2); ctx.fillStyle='#d9792b'; ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle='#a45a17'; ctx.textAlign='left'; ctx.font='bold 12px "Microsoft YaHei"';
+  ctx.fillText('波源 Q（先振动）', sx+12, sy-12);
+  if(S.show.arrow) dblArrow(ctx,sx-16,ypy(-S.A,d),sx-16,ypy(S.A,d),'#d9792b');
+  ctx.fillStyle='#a45a17'; ctx.font='11px "Microsoft YaHei"';
+  ctx.fillText('起振 ↑', sx+12, sy+20);
+
+  // 跟踪质点
+  const tx = S.trackX, txp = xpx(tx,d), typ = ypy(dispY(tx,S.t),d);
+  ctx.beginPath(); ctx.arc(txp,typ,10,0,Math.PI*2);
+  ctx.strokeStyle='#d9792b'; ctx.lineWidth=2; ctx.stroke();
+  if(S.show.guide){
+    line(ctx,txp,typ,txp,eq,'#d9792b',[4,4]);
+    ctx.beginPath(); ctx.moveTo(txp-5,eq+5); ctx.lineTo(txp+5,eq+5); ctx.lineTo(txp,eq-2);
+    ctx.closePath(); ctx.fillStyle='#d9792b'; ctx.fill();
+    dblArrow(ctx,txp+22,ypy(S.A,d),txp+22,ypy(-S.A,d),'#d9792b');
+  }
+  ctx.fillStyle='#a45a17'; ctx.font='bold 12px "Microsoft YaHei"'; ctx.textAlign='center';
+  ctx.fillText('P', txp, typ-16);
+  ctx.font='11px "Microsoft YaHei"';
+  ctx.fillText('只上下振动，不随波迁移', txp, eq+38);
+
+  // 波前
+  if(S.show.front && fr>0 && fr<L){
+    line(ctx,fx,30,fx,h-26,'#d9792b',[6,4]);
+    ctx.fillStyle='#a45a17'; ctx.textAlign='center'; ctx.font='bold 12px "Microsoft YaHei"';
+    ctx.fillText('波前', fx, 22);
+    ctx.font='11px "Microsoft YaHei"';
+    ctx.fillText('依次带动 →', fx+44, eq-52);
+  }
+
+  // 波峰、波谷、波长、振幅
+  if(S.show.label && fr>0){
+    const crests=[], troughs=[];
+    for(let k=-6;k<=6;k++){
+      for(const [off,arr] of [[0.25,crests],[0.75,troughs]]){
+        const x = S.v*(S.t-(off+k)/S.f);
+        if(x>=0.05 && x<=Math.min(fr,L)-0.05) arr.push(x);
+      }
+    }
+    ctx.font='11px "Microsoft YaHei"'; ctx.textAlign='center';
+    crests.slice(0,2).forEach(x=>{
+      const px=xpx(x,d), py=ypy(S.A,d);
+      ctx.fillStyle='#2469a8'; ctx.fillText('波峰',px,py-10);
+    });
+    troughs.slice(0,2).forEach(x=>{
+      const px=xpx(x,d), py=ypy(-S.A,d);
+      ctx.fillStyle='#2469a8'; ctx.fillText('波谷',px,py+18);
+    });
+    if(crests.length>=2){
+      const x1=xpx(crests[0],d), x2=xpx(crests[1],d);
+      const yy = Math.max(24, ypy(S.A,d)-46);
+      dblArrow(ctx,x1,yy,x2,yy,'#2469a8');
+      ctx.fillStyle='#2469a8'; ctx.font='bold 12px "Microsoft YaHei"';
+      ctx.fillText('λ = '+(S.v/S.f).toFixed(2)+' m', (x1+x2)/2, yy-7);
+    }
+    const cx = crests.length?crests[crests.length-1]:null;
+    if(cx!==null){
+      const px=xpx(cx,d), cy=ypy(S.A,d);
+      dblArrow(ctx,px+16,eq,px+16,cy,'#2469a8');
+      ctx.fillStyle='#2469a8'; ctx.font='11px "Microsoft YaHei"'; ctx.textAlign='left';
+      ctx.fillText('A='+S.A.toFixed(2)+'m',px+23,(eq+cy)/2+4);
+    }
+  }
+
+  // 方向与状态
+  ctx.textAlign='left'; ctx.font='11px "Microsoft YaHei"'; ctx.fillStyle='#677e91';
+  const cnt = fr<=0 ? 0 : Math.min(N, Math.floor(Math.min(fr,L)/DX + 1e-9)+1);
+  ctx.fillText('t = '+S.t.toFixed(2)+' s    波前 x = '+Math.min(fr,L).toFixed(2)+' m    已起振 '+cnt+' / '+N+' 个质点', 16, 18);
+  ctx.fillStyle='#2469a8'; ctx.font='bold 12px "Microsoft YaHei"';
+  ctx.fillText('传播方向 →（振动形式 / 能量）', 16, h-12);
+}
+
+function drawGraph(dim, who){
+  const {ctx,w,h}=dim;
+  ctx.clearRect(0,0,w,h);
+  const pl=42, pr=12, pt=14, pb=28;
+  const X = t => pl + t/TW*(w-pl-pr);
+  const H = (h-pt-pb)/2, E = pt+H;
+  const Y = y => E - y*(H-16)/S.A;
+
+  ctx.strokeStyle='#e3ecf4'; ctx.lineWidth=1;
+  for(let t=0;t<=TW;t++){
+    line(ctx,X(t),pt,X(t),h-pb,'#e8eff6');
+    ctx.fillStyle='#93a5b5'; ctx.font='10px "Microsoft YaHei"'; ctx.textAlign='center';
+    ctx.fillText(t, X(t), h-10);
+  }
+  line(ctx,pl,E,w-pr,E,'#9fb6c9');
+  for(const s of [1,-1]){
+    line(ctx,pl,Y(s*S.A),w-pr,Y(s*S.A),'#edf2f7',[3,3]);
+  }
+  ctx.fillStyle='#93a5b5'; ctx.textAlign='right'; ctx.font='10px "Microsoft YaHei"';
+  ctx.fillText('+A', pl-5, Y(S.A)+3); ctx.fillText('0', pl-5, E+3); ctx.fillText('−A', pl-5, Y(-S.A)+3);
+  ctx.textAlign='right'; ctx.fillText('t / s', w-pr, h-10);
+
+  const arrive = who==='p' ? S.trackX/S.v : 0;
+  if(who==='p' && arrive<TW){
+    ctx.fillStyle='rgba(240,244,248,.95)';
+    ctx.fillRect(pl,pt,X(arrive)-pl,h-pt-pb);
+    ctx.fillStyle='#93a5b5'; ctx.textAlign='center'; ctx.font='10px "Microsoft YaHei"';
+    if(X(arrive)-pl>62) ctx.fillText('尚未起振', (pl+X(arrive))/2, E+16);
+    line(ctx,X(arrive),pt,X(arrive),h-pb,'#d9792b',[4,3]);
+  }
+
+  ctx.save(); ctx.strokeStyle = who==='p' ? '#d9792b' : '#2469a8'; ctx.lineWidth=2.2;
+  ctx.beginPath();
+  for(let k=0;k<=600;k++){
+    const t=k/600*TW;
+    const y = t<arrive ? 0 : S.A*Math.sin(2*Math.PI*S.f*(t-arrive));
+    if(k===0) ctx.moveTo(X(t),Y(y)); else ctx.lineTo(X(t),Y(y));
+  }
+  ctx.stroke(); ctx.restore();
+
+  if(arrive<TW){
+    arrow(ctx,X(arrive)+2,Y(0)-4,X(arrive)+10,Y(0)-4,'#199a80',4,1.4);
+    ctx.fillStyle='#199a80'; ctx.textAlign='left'; ctx.font='10px "Microsoft YaHei"';
+    ctx.fillText('起振 ↑', X(arrive)+13, Y(0)-8);
+  }
+
+  const tc = Math.min(S.t,TW);
+  line(ctx,X(tc),pt,X(tc),h-pb,'#7d94a8',[3,3]);
+  const yc = S.t<arrive?0:S.A*Math.sin(2*Math.PI*S.f*(S.t-arrive));
+  ctx.beginPath(); ctx.arc(X(tc),Y(yc),4,0,Math.PI*2);
+  ctx.fillStyle = who==='p' ? '#d9792b' : '#2469a8'; ctx.fill();
+  ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.stroke();
+}
+
+function updateText(){
+  const tp = S.trackX/S.v, lam=S.v/S.f, ph=2*Math.PI*S.trackX/lam;
+  document.getElementById('clock').textContent = S.t.toFixed(2);
+  document.getElementById('dT').textContent = (1/S.f).toFixed(2)+' s';
+  document.getElementById('dL').textContent = lam.toFixed(2)+' m';
+  document.getElementById('dPN').textContent = (lam/DX).toFixed(1)+' 个';
+  document.getElementById('dF').textContent = Math.min(frontX(),L).toFixed(2)+' m';
+  const cnt = frontX()<=0 ? 0 : Math.min(N, Math.floor(Math.min(frontX(),L)/DX + 1e-9)+1);
+  document.getElementById('dN').textContent = cnt+' / '+N;
+  document.getElementById('dTP').textContent = tp.toFixed(2)+' s';
+  document.getElementById('dPH').textContent = (ph/Math.PI).toFixed(2)+'π rad';
+  document.getElementById('pNote').textContent =
+    'P 在 t = '+tp.toFixed(2)+' s 前静止；起振后与 Q 的振动图像形状相同，只整体右移 '+tp.toFixed(2)+' s（相位滞后 '+(ph/Math.PI).toFixed(2)+'π）。';
+}
+
+let last = performance.now();
+function frame(now){
+  let dt = (now-last)/1000; last=now;
+  if(S.playing) S.t += Math.min(dt,0.05)*S.rate;
+  drawScene(); drawGraph(D.p,'p'); drawGraph(D.q,'q'); updateText();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const $ = id => document.getElementById(id);
+function setPlay(on){ S.playing=on; $('btnPlay').textContent = on?'暂停':'播放'; }
+$('btnPlay').onclick = ()=>setPlay(!S.playing);
+$('btnStep').onclick = ()=>{ setPlay(false); S.t = Math.round((S.t+0.05)*1000)/1000; };
+$('btnReset').onclick = ()=>{ setPlay(false); S.t=0; };
+$('btnSlow').onclick = ()=>{ S.t=0; $('sR').value=0.25; S.rate=0.25; $('rVal').textContent='0.25 x'; setPlay(true); };
+
+$('sV').oninput = e=>{ S.v=+e.target.value; $('vVal').textContent=S.v.toFixed(1)+' m/s'; };
+$('sF').oninput = e=>{ S.f=+e.target.value; $('fVal').textContent=S.f.toFixed(1)+' Hz'; };
+$('sA').oninput = e=>{ S.A=+e.target.value; $('aVal').textContent=S.A.toFixed(2)+' m'; };
+$('sR').oninput = e=>{ S.rate=+e.target.value; $('rVal').textContent=S.rate.toFixed(2)+' x'; };
+constcks = [['cArrow','arrow'],['cFront','front'],['cLabel','label'],['cCurve','curve'],['cGhost','ghost'],['cGuide','guide']];
+constcks.forEach(([id,key])=>{ $(id).onchange = e=>{ S.show[key]=e.target.checked; }; });
+
+scene.onclick = e=>{
+  const r=scene.getBoundingClientRect();
+  const px=e.clientX-r.left;
+  const x=Math.max(0,Math.min(L,(px-58)/(r.width-90)*L));
+  S.trackX = Math.round(x/DX)*DX;
+};
+window.addEventListener('keydown', e=>{
+  if(e.code==='Space'){ e.preventDefault(); setPlay(!S.playing); }
+  if(e.key==='r'||e.key==='R'){ setPlay(false); S.t=0; }
+});
+</script>
+</body>
+</html>
